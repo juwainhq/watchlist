@@ -80,6 +80,63 @@ by the existing lightweight collection refresh. If a genre disappears from a
 tab, its selection is removed rather than leaving an invisible filter. Public
 posters, card re-ranking, detail links and normal incremental loading are kept.
 
+## On-site episode updates
+
+Open **Notifications** in the left sidebar or the clearly labeled bell button
+at the top of the collection (also visible on mobile). The link stays visible
+when signed out: choose **Sign in to view notifications** and you return straight
+to the inbox after admin verification. The signed-in Admin and title detail
+headers link there too. On Pages the direct route is `?page=notifications`; the
+old `?page=updates` bookmark still works (Node: `/notifications` and `/updates`).
+
+The inbox has **New episodes**, **Upcoming**, and **Manage series** views. It follows
+**all ongoing TV shows, K-dramas and anime in the collection automatically**,
+including the original bundled series; films are excluded. Your personal
+Favorite/Liked/Decent/Disliked category and MAL watch status are not changed.
+
+- **New episodes:** an unread badge appears after newly aired episodes are
+  found. **All recent** shows both read and unread episodes by default, so the
+  first visit is useful too; **Unread** narrows it to new notifications. Mark
+  one/all read. Recent history loads 20 at a time with **Show more notifications**.
+  The first successful check establishes a baseline without flooding the unread
+  badge with old episodes;
+  recent history is limited to 90 days. Multiple episodes missed between visits
+  are included, not just the latest episode.
+- **Upcoming:** shows the next episode or announced season-premiere date from
+  the provider. Returning series stay followed through a hiatus. If the provider
+  has no return date yet, it says so—no date or season renewal is guessed.
+- **Manage series:** search, view ongoing/all/unfollowed series, and **Unfollow**
+  or **Follow** any series. Following again starts a fresh baseline. Finished
+  series do not generate regular episode checks; their status is rechecked
+  weekly in case they return.
+
+Checks run while the homepage, Admin or inbox is open and signed in, after the
+collection has loaded successfully. Ongoing schedules are cached for six hours;
+returning to the site/focusing it rechecks due entries, and a known broadcast
+that has now passed can trigger an earlier check. **Check now** explicitly
+refreshes, subject to provider cooldowns. Visitors/non-admins do not load the
+tracker or make episode-provider requests, and hidden/unmounted pages stop
+queued work. Provider/collection failures keep previous schedules and read
+choices rather than reporting an episode as released or a show as finished.
+
+TMDB supplies TV/K-drama status and regular-season schedules; season-zero
+specials are excluded. Its calendar dates do not include an airing time:
+**Airs today** is not marked released until that UTC date has passed. AniList
+supplies anime status and actual airing timestamps, shown in your local time
+zone. MAL IDs identify XML imports; status reads use batches of up to 50 through
+the existing paced AniList queue. Anime sequel seasons are separate AniList
+entries: add a sequel season to your collection to track that title. An aired
+broadcast is **not** a guarantee of availability on a streaming service.
+
+This is an **on-site inbox only**—no email, browser push or alerts while the
+site is closed. Read/unfollow choices and schedule caches are stored in this
+browser, scoped to the verified admin UUID and Supabase project. They are not
+synced across devices; clearing site storage resets them. If storage is blocked,
+the inbox warns that choices only last for the visit. The feature makes no
+Supabase writes and needs no migration, Auth/RLS change, extra credential,
+scheduled backend or new app dependency. Existing cards and publishing tools
+are unchanged.
+
 ## Quick re-ranking on homepage cards
 
 Sign in through **Admin** with an authorized `watchlist_admins` account, then

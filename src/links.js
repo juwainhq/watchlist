@@ -7,6 +7,9 @@ export function makeLinks(staticPages, base = '/') {
   return {
     home,
     admin: staticPages ? `${home}?page=admin` : '/admin',
+    updates: staticPages ? `${home}?page=updates` : '/updates',
+    notifications: staticPages ? `${home}?page=notifications` : '/notifications',
+    notificationSignIn: staticPages ? `${home}?page=admin&returnTo=notifications` : '/admin?returnTo=notifications',
     collection: (type, group) => `${home}${type ? `?${new URLSearchParams({tab:type})}` : ''}#${sectionAnchor(group)}`,
     detail: item => {
       const params = new URLSearchParams(item.id != null ? {id:String(item.id)} : {type:item.type, title:item.title});

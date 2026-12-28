@@ -1,3 +1,4 @@
+import {mockEpisodeBackground} from './episode-background.mjs';
 import assert from 'node:assert/strict';
 
 // All sessions, metadata and inserts are local fixtures. Never publish a real
@@ -50,6 +51,7 @@ export async function checkAdminPublish({browser,base,directory,pixel}) {
           }
         }
       }
+      if(await mockEpisodeBackground({route,url,request}))return;
       if(url.hostname==='api.themoviedb.org'){
         if(url.pathname.endsWith('/search/multi')){
           store.searchRequests++;if(store.holdSearch)await store.holdSearch;

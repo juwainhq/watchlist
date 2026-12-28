@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useRef, useState} from 'react';
+import React, {lazy, Suspense, useEffect, useMemo, useRef, useState} from 'react';
 import {ArrowLeft, Bookmark, Check, Clapperboard, ExternalLink, Film, Heart, LoaderCircle, LockKeyhole, LogOut, Search, Sparkles} from 'lucide-react';
 import {myTakeOptions, publicationMessage} from './categories.js';
 import {links} from './links';
@@ -11,9 +11,12 @@ import MalImport from './MalImport';
 import PublishedTitles from './PublishedTitles';
 import {newTitleDraft} from './adminDraft.js';
 import {indexAddedTitles,addedTitleGroups} from './addedTitles.js';
+import {mergeCollection} from './collection.js';
+const EpisodeBeacon=lazy(()=>import('./EpisodeBeacon.jsx'));
 
 export default function Admin() {
   const [session, setSession] = useState(null);
+  const [episodeAdmin,setEpisodeAdmin] = useState(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -35,6 +38,7 @@ export default function Admin() {
   const [titles, setTitles] = useState([]);
   const [titlesLoading, setTitlesLoading] = useState(true);
   const [titlesError, setTitlesError] = useState('');
+  const episodeCollection = useMemo(()=>Object.values(mergeCollection(titles,[])).flatMap(groups=>Object.values(groups).flat()),[titles]);
   const addedTitles = useMemo(()=>titlesLoading || titlesError ? null : indexAddedTitles(titles),[titles,titlesLoading,titlesError]);
   const [collectionRevision, setCollectionRevision] = useState(0);
   const [deletingId, setDeletingId] = useState(null);
@@ -48,7 +52,8 @@ export default function Admin() {
     return () => {alive.current = false;searchRequest.current?.abort();entryRequest.current?.controller?.abort();entryRequest.current = null;};
   }, []);
 
-  useEffect(() => observeAdmin(setSession), []);
+  useEffect(() => observeAdmin(value=>{setSession(value);setEpisodeAdmin(value);},{onChecking:()=>setEpisodeAdmin(null)}), []);
+  useEffect(()=>{if(episodeAdmin?.status==='signed-in'&&new URLSearchParams(location.search).get('returnTo')==='notifications')location.replace(links.notifications);},[episodeAdmin]);
   useEffect(() => { if (published) confirmationRef.current?.focus(); }, [published]);
   useEffect(() => {
     if (session?.status !== 'signed-in') { setTitles([]); return; }
@@ -187,7 +192,7 @@ export default function Admin() {
   }
 
   return <div className="admin-page">
-    <header className="admin-header"><a className="admin-brand" href={links.home}><span><Bookmark size={24} strokeWidth={1.5} fill="none"/></span> the watchlist<b>.</b></a><a className="back-link" href={links.home}><ArrowLeft size={15}/> Back to the collection</a></header>
+    <header className="admin-header"><a className="admin-brand" href={links.home}><span><Bookmark size={24} strokeWidth={1.5} fill="none"/></span> the watchlist<b>.</b></a><div className="admin-header-actions">{episodeAdmin?.status==='signed-in'&&<Suspense fallback={null}><EpisodeBeacon admin={episodeAdmin} items={episodeCollection} ready={!titlesLoading&&!titlesError}/></Suspense>}<a className="back-link" href={links.home}><ArrowLeft size={15}/> Back to the collection</a></div></header>
     {!session ? <div className="admin-loading">Loading admin panel…</div> : session.status !== 'signed-in' ? <main className="login-shell"><div className="login-card"><div className="admin-kicker"><LockKeyhole size={15}/> PRIVATE SPACE</div><h1>Welcome back<span>.</span></h1><p>Sign in to curate your collection.</p>
       {session.status === 'setup' || session.status === 'error' ? <div className="admin-alert error" role="alert">{session.message}</div> : session.status === 'unauthorized' ? <><div className="admin-alert error" role="alert">This account is not authorized to publish. Add its Supabase Auth user ID to the watchlist_admins table.</div><button className="admin-primary" onClick={logout}>Sign out</button></> : <form onSubmit={login}><label>Email<input type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} required/></label><label>Password<input type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/></label>{error && <div className="admin-alert error" role="alert">{error}</div>}<button className="admin-primary" disabled={busy}>{busy?'Signing in…':'Sign in'} <span>→</span></button></form>}</div></main> : <main className="admin-main">
       <div className="admin-heading"><div><div className="admin-kicker"><span/> THE CURATOR'S DESK</div><h1>Add a story<span>.</span></h1><p>Find a title, make it yours, and add it to the collection.</p></div><button className="signout" onClick={logout} disabled={busy || Boolean(deletingId)}><LogOut size={15}/> Sign out</button></div>

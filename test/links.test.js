@@ -7,6 +7,9 @@ test('GitHub Pages links stay under the project base and use shareable query rou
   const links = makeLinks(true, '/Watchlist/');
   assert.equal(links.home, '/Watchlist/');
   assert.equal(links.admin, '/Watchlist/?page=admin');
+  assert.equal(links.updates, '/Watchlist/?page=updates');
+  assert.equal(links.notifications, '/Watchlist/?page=notifications');
+  assert.equal(links.notificationSignIn, '/Watchlist/?page=admin&returnTo=notifications');
   assert.equal(links.collection('K-Dramas'), '/Watchlist/?tab=K-Dramas#collection');
   const target = new URL(links.detail({type:'TV Shows',title:'Boy Meets World'}), 'https://example.com');
   assert.equal(target.pathname, '/Watchlist/');
@@ -20,6 +23,9 @@ test('Node server links preserve the original paths', () => {
   const links = makeLinks(false, '/');
   assert.equal(links.home, '/');
   assert.equal(links.admin, '/admin');
+  assert.equal(links.updates, '/updates');
+  assert.equal(links.notifications, '/notifications');
+  assert.equal(links.notificationSignIn, '/admin?returnTo=notifications');
   assert.equal(links.detail({id:42}), '/title?id=42');
   assert.equal(links.collection('Movies'), '/?tab=Movies#collection');
 });
@@ -34,5 +40,15 @@ test('publish confirmations link to the exact public content type and section', 
       assert.equal(target.hash, `#section-${group.toLowerCase()}`);
       assert.equal(target.searchParams.get('page'), null, 'the link must open the public collection, not admin');
     }
+  }
+});
+
+test('notification sign-in keeps a fixed local return route in both hosting modes',()=>{
+  for(const staticPages of [true,false]){
+    const links=makeLinks(staticPages,'/watchlist/'),signIn=new URL(links.notificationSignIn,'https://example.com');
+    assert.equal(signIn.origin,'https://example.com');assert.equal(signIn.searchParams.get('returnTo'),'notifications');
+    assert.equal(signIn.pathname,staticPages?'/watchlist/':'/admin');
+    assert.equal(new URL(links.notifications,'https://example.com').origin,signIn.origin);
+    assert.notEqual(links.updates,links.notifications,'old episode-inbox bookmarks remain supported separately');
   }
 });

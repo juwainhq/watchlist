@@ -1,3 +1,4 @@
+import {mockEpisodeBackground} from './episode-background.mjs';
 import assert from 'node:assert/strict';
 
 // Read-only search checks plus explicitly exercised local publish/delete
@@ -46,6 +47,7 @@ export async function checkAddedTitles({browser,base,directory,pixel}) {
           }
         }
       }
+      if(await mockEpisodeBackground({route,url,request}))return;
       if(url.hostname==='api.themoviedb.org'){
         store.providerRequests++;
         if(url.pathname.endsWith('/search/multi'))return json({results:tmdb});

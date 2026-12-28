@@ -1,3 +1,4 @@
+import {mockEpisodeBackground} from './episode-background.mjs';
 import assert from 'node:assert/strict';
 
 // No real users or rows: all HTTP/Auth writes and Realtime frames stay local.
@@ -80,6 +81,7 @@ export async function checkDetailReranking({browser,base,directory,pixel}) {
         }
       }
       if(['example.com','image.tmdb.org','s4.anilist.co'].includes(url.hostname))return route.fulfill({contentType:'image/png',body:pixel});
+      if(await mockEpisodeBackground({route,url,request}))return;
       if(url.hostname==='api.themoviedb.org')return json({results:[]});
       if(!['GET','OPTIONS'].includes(method))unexpectedWrites.push(`${method} ${url.origin}${url.pathname}`);
       return route.abort();

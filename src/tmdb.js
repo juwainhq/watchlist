@@ -13,7 +13,10 @@ async function request(path, params, signal) {
   catch (error) { if (error.name === 'AbortError') throw error; throw new Error('Could not reach TMDB. Check your connection and try again.'); }
   if (!response.ok) {
     if (response.status === 401 || response.status === 403) throw new Error('TMDB rejected the configured API key. Check the v3 API key in watchlist-config.json.');
-    if (response.status === 429) throw new Error('TMDB’s request limit was reached. Wait a moment and retry.');
+    if (response.status === 429) {
+      const header=response.headers.get('retry-after'),delay=header&&/^\d+(?:\.\d+)?$/.test(header)?Number(header)*1000:header?Date.parse(header)-Date.now():0;
+      throw Object.assign(new Error('TMDB’s request limit was reached. Wait a moment and retry.'),{status:429,retryAt:Date.now()+Math.max(30000,Number.isFinite(delay)?delay:0)});
+    }
     throw new Error('TMDB is unavailable. Please try again.');
   }
   try { return await response.json(); }
@@ -77,3 +80,6 @@ export async function bundledDetails(item, signal) {
   if (!match) throw new Error('No matching TMDB details found.');
   return titleDetails(match.id, match.kind, signal);
 }
+
+// Shared public read helper; episode tracking never changes saved metadata.
+export {request as requestTmdb};

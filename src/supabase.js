@@ -433,7 +433,7 @@ export function observeAdmin(onState,{onChecking,services = getServices} = {}) {
       try {
         const {data,error} = await client.from('watchlist_admins').select('user_id').eq('user_id',session.user.id).maybeSingle();
         if (error) throw error;
-        if (active && current === revision) onState({status:data ? 'signed-in' : 'unauthorized',config});
+        if (active && current === revision) onState({status:data ? 'signed-in' : 'unauthorized',...(data?{userId:session.user.id}:{}),config});
       } catch {
         if (active && current === revision) onState({status:'error',message:'Could not verify admin access. Check Supabase permissions and connection.',config});
       }

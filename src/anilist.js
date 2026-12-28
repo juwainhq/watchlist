@@ -175,7 +175,54 @@ export function createAniListClient({fetchImpl = (...args)=>fetch(...args),inter
     if (exact.length !== 1 || hasNextPage) throw new Error('No unique matching AniList anime found. Add a MAL anime ID in Admin to avoid choosing the wrong poster.');
     return normalizeAnimeDetails(exact[0]);
   }
-  return {searchAnime,animeDetails,animeMetadata};
+  async function animeEpisodeResolve(item,signal) {
+    const {title,year:queryYear}=splitTitle(item.title),year=String(item.year||queryYear||'').slice(0,4);
+    if(!title)throw new Error('An anime title or MAL ID is required.');
+    const query=`query EpisodeResolve($search: String!) {
+      Page(page: 1, perPage: 20) { pageInfo { hasNextPage }
+        media(search: $search, type: ANIME) { id type title { english romaji native } synonyms startDate { year } seasonYear }
+      }
+    }`;
+    const json=await request(query,{search:title},signal);
+    if(!Array.isArray(json?.data?.Page?.media))throw new Error('AniList returned an unreadable episode match.');
+    const exact=json.data.Page.media.filter(value=>value?.type==='ANIME'&&validMalId(value.id)&&namesOf(value).some(name=>normalize(name)===normalize(title))&&(!year||yearOf(value)===year));
+    if(exact.length!==1||json.data.Page.pageInfo?.hasNextPage)throw new Error('No unique anime match. Add its MAL ID in Admin, then retry episode tracking.');
+    return Number(exact[0].id);
+  }
+  // Episode checks share the same conservative queue as search/recovery. Bulk
+  // status reads avoid one request for every completed MAL import.
+  async function animeEpisodeSeries({malIds,ids},signal) {
+    const values=malIds||ids;
+    if(!Array.isArray(values)||!values.length||values.length>50||values.some(id=>!validMalId(id))||Boolean(malIds)===Boolean(ids))throw new Error('Choose 1–50 valid anime identities.');
+    const query=`query EpisodeSeries($malIds: [Int], $ids: [Int]) {
+      Page(page: 1, perPage: 50) { pageInfo { hasNextPage }
+        media(type: ANIME, idMal_in: $malIds, id_in: $ids) {
+          id idMal type status format title { english romaji native } synonyms
+          startDate { year } seasonYear nextAiringEpisode { id episode airingAt }
+        }
+      }
+    }`;
+    const json=await request(query,malIds?{malIds:values.map(Number)}:{ids:values.map(Number)},signal);
+    if(!Array.isArray(json?.data?.Page?.media)||json.data.Page.pageInfo?.hasNextPage)throw new Error('AniList returned an incomplete series-status page. Please retry.');
+    return json.data.Page.media;
+  }
+  async function animeEpisodeAiring(ids,since,until,signal) {
+    if(!Array.isArray(ids)||!ids.length||ids.length>50||ids.some(id=>!validMalId(id))||!Number.isSafeInteger(since)||!Number.isSafeInteger(until)||since>=until)throw new Error('Invalid anime episode window.');
+    const query=`query EpisodeAiring($ids: [Int], $since: Int, $until: Int, $page: Int) {
+      Page(page: $page, perPage: 50) { pageInfo { hasNextPage }
+        airingSchedules(mediaId_in: $ids, airingAt_greater: $since, airingAt_lesser: $until, sort: TIME) { id mediaId episode airingAt }
+      }
+    }`;
+    const nodes=[];
+    for(let page=1;page<=100;page++){
+      const json=await request(query,{ids:ids.map(Number),since,until,page},signal);
+      if(!Array.isArray(json?.data?.Page?.airingSchedules))throw new Error('AniList returned an unreadable episode schedule. Please retry.');
+      nodes.push(...json.data.Page.airingSchedules);
+      if(!json.data.Page.pageInfo?.hasNextPage)return nodes;
+    }
+    throw new Error('AniList returned too many schedule pages. Narrow the followed series and retry.');
+  }
+  return {searchAnime,animeDetails,animeMetadata,animeEpisodeResolve,animeEpisodeSeries,animeEpisodeAiring};
 }
 
-export const {searchAnime,animeDetails,animeMetadata} = createAniListClient();
+export const {searchAnime,animeDetails,animeMetadata,animeEpisodeResolve,animeEpisodeSeries,animeEpisodeAiring} = createAniListClient();

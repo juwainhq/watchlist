@@ -19,7 +19,7 @@ test('branch-source fallback includes the exact current entry, CSS and every laz
     assert.match(readFileSync('index.html','utf8'),new RegExp(`data-pages-fallback-version="${snapshot.version}"`));
     assert.match(html,/src="\/watchlist\/assets\//);assert.doesNotMatch(html,/src="\/src\/main\.jsx"/);
     const manifest=JSON.parse(readFileSync(join(out,'.vite/manifest.json'),'utf8'));
-    assert.ok(manifest['src/Admin.jsx']?.isDynamicEntry);assert.ok(manifest['src/Detail.jsx']?.isDynamicEntry);
+    assert.ok(manifest['src/Admin.jsx']?.isDynamicEntry);assert.ok(manifest['src/Detail.jsx']?.isDynamicEntry);assert.ok(manifest['src/EpisodeUpdates.jsx']?.isDynamicEntry);assert.ok(manifest['src/EpisodeBeacon.jsx']?.isDynamicEntry);
     assert.ok(snapshot.files.get(snapshot.entry).length<350000,'keep admin/XML and the SDK out of the initial entry');
     let compressed=0;
     for(const [name,bytes] of snapshot.files){
