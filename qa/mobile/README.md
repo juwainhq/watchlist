@@ -66,8 +66,8 @@ WATCHLIST_QA_FALLBACK=1 node scripts/mobile-smoke.mjs check
 
 The full `check` includes homepage-card re-ranking and hover/long-press access,
 admin publish/reset, already-added search badges, Recently Added and genre
-filtering. To run focused checks
-without creating or changing visual baselines:
+filtering, plus the on-site episode inbox. To run focused checks without
+creating or changing visual baselines:
 
 ```sh
 node scripts/card-ranking-smoke.mjs
@@ -78,6 +78,8 @@ node scripts/admin-publish-smoke.mjs
 WATCHLIST_QA_FALLBACK=1 node scripts/admin-publish-smoke.mjs
 node scripts/added-titles-smoke.mjs
 WATCHLIST_QA_FALLBACK=1 node scripts/added-titles-smoke.mjs
+node scripts/episodes-smoke.mjs
+WATCHLIST_QA_FALLBACK=1 node scripts/episodes-smoke.mjs
 node scripts/collection-tools-smoke.mjs
 WATCHLIST_QA_FALLBACK=1 node scripts/collection-tools-smoke.mjs
 ```
@@ -444,3 +446,115 @@ fallback; the eight original admin/visitor card appearance comparisons and
 hover/long-press scenarios also remain passing in both paths. The production
 build and all eight fallback assets match snapshot **`0d9232a52009`**. All
 production writes are zero; no app dependency or database change is needed.
+
+## On-site episode inbox regression
+
+The user chose **on-site** notifications and **all ongoing series**, not email
+or background push. Owner-only Updates navigation and a lazy inbox leave public
+cards/layout untouched. Schedules/read/unfollow data are local-browser state,
+scoped to the verified admin UUID + project, not new columns in `shows`. No
+migration, RLS/Auth configuration, app dependency, server or publishing change
+is required. First successful checks establish a baseline; re-following avoids
+a historical unread flood, and deleting a title prunes only its episode cache.
+
+`test/episodes.test.js` and `test/episode-providers.test.js` cover date-only vs
+exact-time releases, multi-episode gaps, rescheduling, hiatuses/unknown dates,
+ended-series refresh, TV/remake matching, native/MAL identities, title-only anime
+resolution, batched/paginated AniList reads using the existing two-second queue,
+provider throttling/cancellation, independent partial failures, storage
+corruption/blocking/quota exhaustion, cross-tab read merging and identity-scoped
+caches. Failed storage writes keep this visit's choices authoritative instead
+of silently rereading an older saved copy; persistence can recover on a later
+write. Tests also assert that first-visit historical episodes stay read and
+six-hour fresh schedules do not refetch unnecessarily.
+
+The focused browser suite `episodes-smoke.mjs` mocks TV/anime schedules and 53
+MAL titles, advances the local fixture clock across a season break, and verifies
+upcoming/waiting states, no early same-day TV releases, multiple new episodes,
+unread navigation, read/unfollow persistence, cache reuse, cross-tab updates,
+provider/collection outages, deletion, arrow-key tabs and 320/390/768px layouts.
+All dates shown for **Wild Cards** in these fixtures are fictional tests, not
+real release-date claims. No production provider/database requests or writes
+are made. Screenshots and reports are ignored under `results/episodes/`.
+
+Existing admin/ranking/search browser fixtures stub only the distinct new
+read-only episode operations using `qa/episode-background.mjs`. Their provider
+counts still measure user-initiated metadata searches; the dedicated episode
+suite separately asserts real background behavior. This does not disable the
+feature in the app or relax any old layout/card comparison. A fresh raw-fallback
+public baseline was captured from `024c49f3ce80c02f933fb63483d00a519c010525` before
+app edits in `results/before-episode-updates/`.
+
+Final episode-update validation passes **229/229** unit tests and the production
+build. The refreshed **`8ad44fd19b09`** branch-source snapshot contains all **15**
+byte-matched JS/CSS assets, including both lazy episode entries and shared
+chunks. Full browser checks pass in **both** build and raw-fallback modes against
+the original pre-episode captures: all ten desktop comparisons have identical
+sampled styles/geometry and zero significant pixel changes; all ten mobile
+widths and existing publishing/reset, management, genre, badge, card-reveal and
+ranking scenarios pass. The new inbox scenarios pass in both modes as well.
+There are no page errors, focus warnings or production writes.
+
+Both 420-title performance suites still pass with **30 initial cards**, **6
+first-visible poster requests**, **1 cold full-data read**, and **0 warm full-data
+reads / 1 light index read**. The main collection stylesheet is unchanged; the
+new inbox/nav styles are scoped and lazily loaded. Reports are retained in
+`results/episodes/{build,fallback}-{full-check,performance}.log`, unit output in
+`results/episodes/unit-tests.log`, and the final full-suite screenshots/reports
+alongside the preserved captures under `results/before-episode-updates/`.
+Provider behavior is verified with local fixtures and AniList's published
+reference arguments; these checks do not verify any real show's current dates.
+
+
+## Discoverable Notifications section follow-up
+
+The requested follow-up makes the feature obvious without changing collection
+cards. **Notifications** is now a full-text header button at every viewport and
+a sidebar/drawer destination, even before sign-in. Public links are lightweight:
+only the verified-admin beacon starts the tracker, with one feed per page.
+Signed-out users see a clear sign-in explanation; a fixed local
+`returnTo=notifications` path takes them back after membership verification.
+Normal Admin visits still open publishing tools as before. No account, Auth
+configuration, database or provider schedule changes are part of this UI work.
+
+The new canonical route is `?page=notifications` (`/notifications` in Node);
+existing `?page=updates` and `/updates` bookmarks still work. The Notifications
+page opens to **All recent**, including baseline/read episodes without a fake
+unread flood. **Unread**, **Upcoming**, **Manage series**, and **Mark all read**
+remain direct controls. Recent history mounts 20 at a time with Show more;
+explanatory text is now an optional details section below the actual list.
+
+The episode browser suite now also checks both navigation entry points,
+full-text mobile labels, recent-history pagination/filter reset, signed-out
+access without tracking, and sign-in returning to the inbox. All ten mobile
+widths and desktop 801/1024/1280/1440/1920px are covered. Provider schedules remain
+fictional fixtures, not verified real dates.
+
+To compare the rest of the desktop design against the preserved pre-notification
+captures, explicitly set `WATCHLIST_QA_HIDE_NOTIFICATION_NAV=1` in **check** mode.
+This hides only the requested new sidebar/header links (and restores the former
+small-screen caption for that historical comparison). It cannot be used to
+capture a baseline, is listed as an approved visual exclusion in the report,
+and is never applied to the dedicated notification tests, which assert the new
+links are actually visible and usable. No original baseline or pixel tolerance
+is replaced or weakened.
+
+Validation for the discoverability follow-up passes **230/230** tests and the
+production build. Full build **and** raw-fallback browser suites pass, including
+the visible Notifications/sign-in/history scenarios, all prior publishing,
+search, badge, category, genre, card-reveal and mobile-drawer checks. The ten
+historical desktop comparisons are exact with only the explicitly requested
+new navigation excluded; its real appearance and usability are tested separately
+at all viewport sizes. No page errors, focus warnings or production writes
+were recorded. A 320px Admin-header overflow caught during regression testing
+was fixed without hiding the Notifications label or changing the wordmark.
+
+Both unmasked 420-title performance checks remain passing: 30 initial cards,
+6 first-visible poster requests, 1 cold full-data read and 0 warm full-data
+reads. The final **`4bc87df332ec`** snapshot contains **13** byte-matched assets.
+The underlying collection/card styles are unchanged; the shared nav styles are
+now available on public pages so the entry point is discoverable while signed
+out. Results are in `results/notifications/`; latest full-suite screenshots
+remain alongside the preserved pre-change captures. All schedules and sign-ins
+in these browser checks are local fixtures, never production title edits or
+real account credentials.

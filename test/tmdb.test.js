@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {searchTitles, titleDetails, bundledDetails} from '../src/tmdb.js';
+import {searchTitles, titleDetails, bundledDetails, requestTmdb} from '../src/tmdb.js';
 
 async function withTMDB(handler, run) {
   const originalFetch = globalThis.fetch;
@@ -170,4 +170,20 @@ test('poster recovery without a saved year requires a unique exact media match',
   await withTMDB(() => Response.json({results:[movie, {...movie,id:2,release_date:'2025-01-01'}]}), async () => {
     await assert.rejects(() => bundledDetails({title:'Pay It Forward', type:'Movies', year:''}), /No matching/);
   });
+});
+
+test('TMDB rate limits retain numeric/date Retry-After cooldowns with a safe fallback',async()=>{
+  const date=Math.floor(Date.now()/1000)*1000+2*60*60*1000;
+  for(const header of ['7200',new Date(date).toUTCString(),'invalid']){
+    await withTMDB(()=>new Response('',{status:429,headers:{'retry-after':header}}),async()=>{
+      const before=Date.now();
+      await assert.rejects(()=>requestTmdb('search/tv',{query:'Fixture series'}),error=>{
+        const after=Date.now(),expected=header==='7200'?7200000:30000;
+        assert.equal(error.status,429);
+        if(header===new Date(date).toUTCString())assert.equal(error.retryAt,date);
+        else assert.ok(error.retryAt>=before+expected&&error.retryAt<=after+expected);
+        return true;
+      });
+    });
+  }
 });

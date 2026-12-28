@@ -15,6 +15,7 @@ import {useMobileMenu} from './useMobileMenu.js';
 import {useCardReranking} from './useCardReranking.js';
 import {CardRankingFeedback} from './CardRanking.jsx';
 import GenreFilter from './GenreFilter.jsx';
+import NotificationLink from './NotificationLink.jsx';
 import {collectGenres,filterGenreGroups} from './genres.js';
 import './detail.css';
 import './polish.css';
@@ -23,6 +24,8 @@ import './mobile.css';
 
 const Admin = lazy(()=>import('./Admin.jsx'));
 const Detail = lazy(()=>import('./Detail.jsx'));
+const EpisodeUpdates = lazy(()=>import('./EpisodeUpdates.jsx'));
+const EpisodeBeacon = lazy(()=>import('./EpisodeBeacon.jsx'));
 
 const icons = {Favorites:Heart, Liked:ThumbsUp, Decent:Smile, Disliked:ThumbsDown};
 const tabs = contentTypes;
@@ -55,6 +58,7 @@ function App(){
    if (target) document.getElementById(target)?.scrollIntoView();
  }, [collectionReady]);
  const fullCollection = useMemo(() => mergeCollection(added,categoryOverrides),[added,categoryOverrides]);
+ const episodeCollection = useMemo(()=>Object.values(fullCollection).flatMap(groups=>Object.values(groups).flat()),[fullCollection]);
  const count = (type) => Object.values(fullCollection[type]).flat().length;
  const genres = useMemo(()=>collectGenres(Object.values(fullCollection[tab]).flat()),[fullCollection,tab]);
  const activeGenres = useMemo(()=>selectedGenres.filter(key=>genres.some(genre=>genre.key===key)),[selectedGenres,genres]);
@@ -99,6 +103,7 @@ function App(){
    <div className="side-label">YOUR LIBRARY</div>
    <nav className="side-nav" aria-label="Your library">
     {tabs.map((t,i) => {const Icon=typeIcons[t]; return <button key={t} className={tab===t?'active':''} aria-label={`${t} (${count(t)} titles)`} title={t} aria-pressed={tab===t} onClick={()=>changeTab(t)}><Icon size={17}/><span>{t}</span><span className="side-count">{count(t)}</span></button>})}
+    <NotificationLink variant="sidebar" onClick={closeMenu}/>
    </nav>
    <div className="side-divider"/>
    <div className="side-label">THE COLLECTION</div>
@@ -106,7 +111,7 @@ function App(){
    <div className="side-bottom"><div className="little-star">✳</div><div><strong>Made for the stories</strong><span>worth remembering.</span></div></div>
   </aside>}
   <main id="library-content" style={isMobile ? {marginLeft:0,width:'100%',minWidth:0} : undefined} inert={isOpen}>
-   <header className="topbar"><button type="button" className="mobile-menu-toggle" style={isMobile ? {display:'grid',width:44,height:44,flexShrink:0} : undefined} ref={buttonRef} aria-label="Open navigation menu" aria-expanded={isOpen} aria-controls={isOpen ? 'library-navigation' : undefined} aria-haspopup="dialog" onClick={openMenu}><Menu size={20} aria-hidden="true"/></button><div className="topbar-caption"><span className="status-dot"/> A LITTLE CORNER OF THE INTERNET</div><div className="top-right"><a className="admin-link" href={links.admin}>ADMIN ↗</a><span>CURATED WITH CARE</span><span className="top-sparkle">✳</span></div></header>
+   <header className="topbar"><button type="button" className="mobile-menu-toggle" style={isMobile ? {display:'grid',width:44,height:44,flexShrink:0} : undefined} ref={buttonRef} aria-label="Open navigation menu" aria-expanded={isOpen} aria-controls={isOpen ? 'library-navigation' : undefined} aria-haspopup="dialog" onClick={openMenu}><Menu size={20} aria-hidden="true"/></button><div className="topbar-caption"><span className="status-dot"/> A LITTLE CORNER OF THE INTERNET</div><div className="top-right">{ranking.admin?.status==='signed-in'?<Suspense fallback={<NotificationLink/>}><EpisodeBeacon admin={ranking.admin} items={episodeCollection} ready={titlesReady}/></Suspense>:<NotificationLink/>}<a className="admin-link" href={links.admin}>ADMIN ↗</a><span>CURATED WITH CARE</span><span className="top-sparkle">✳</span></div></header>
    <div className="main-inner">
     <section className="intro"><div className="intro-copy"><div className="eyebrow"><span className="eyebrow-line"/> THE PERSONAL EDIT <span> / </span> EST. FOR THE LOVE OF STORIES</div><h1>For the love of<br/><em>good stories.</em></h1><p>A little collection of shows and films that stayed with me.<br className="desktop-break"/> The favorites, the fun, and everything in between.</p><div className="intro-foot"><span className="mini-avatars"><i>✦</i><i>♥</i><i>✳</i></span><span>ONE WATCHLIST, MANY FEELINGS</span></div></div>
      <div className="intro-aside"><div className="quote-mark">“</div><p>Some stories just<br/><em>feel like home.</em></p><div className="quote-bottom"><span>THE COLLECTION</span><span>✳</span></div></div>
@@ -126,4 +131,4 @@ function App(){
 }
 
 const route = staticPages ? new URLSearchParams(location.search).get('page') : location.pathname.replace(/\/$/, '');
-createRoot(document.getElementById('root')).render(route === 'admin' || route === '/admin' ? <Suspense fallback={<div className="admin-loading" role="status">Loading page…</div>}><Admin/></Suspense> : route === 'title' || route === '/title' ? <Suspense fallback={<div className="admin-loading" role="status">Loading page…</div>}><Detail/></Suspense> : <App/>);
+createRoot(document.getElementById('root')).render(['notifications','/notifications','updates','/updates'].includes(route) ? <Suspense fallback={<div className="admin-loading" role="status">Loading notifications…</div>}><EpisodeUpdates/></Suspense> : route === 'admin' || route === '/admin' ? <Suspense fallback={<div className="admin-loading" role="status">Loading page…</div>}><Admin/></Suspense> : route === 'title' || route === '/title' ? <Suspense fallback={<div className="admin-loading" role="status">Loading page…</div>}><Detail/></Suspense> : <App/>);

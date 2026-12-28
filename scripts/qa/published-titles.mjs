@@ -1,3 +1,4 @@
+import {mockEpisodeBackground} from './episode-background.mjs';
 import assert from 'node:assert/strict';
 
 // All auth, rows and DELETE responses are local browser fixtures. Never use a
@@ -51,6 +52,7 @@ export async function checkPublishedTitles({browser,base,directory,pixel}) {
         }
       }
       if(url.hostname==='example.com')return route.fulfill({contentType:'image/png',body:pixel});
+      if(await mockEpisodeBackground({route,url,request}))return;
       if(['api.themoviedb.org','graphql.anilist.co'].includes(url.hostname))providerRequests.push(url.origin+url.pathname);
       if(!['GET','OPTIONS'].includes(request.method()))unexpectedWrites.push(`${request.method()} ${url.origin}${url.pathname}`);
       return route.abort();

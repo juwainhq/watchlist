@@ -1,0 +1,1 @@
+import{$ as e,t,y as n}from"./index-CS9l-oOa.js";import{t as r}from"./useEpisodeFeed-C_ecWHV-.js";e();var i=n();function a({admin:e,items:n,ready:a}){let o=r({admin:e,items:n,ready:a});return(0,i.jsx)(t,{unread:o.unread,checking:!!o.progress})}export{a as default};
